@@ -9,6 +9,7 @@ import {
   Loader2,
   Send,
 } from 'lucide-react';
+import { extractApiErrorMessage } from '@/services/api';
 import {
   fetchAssessmentsOverview,
   fetchCourseAssessments,
@@ -67,8 +68,7 @@ export function AssessmentsPage({ defaultTab = 'assignments' }: AssessmentsPageP
         setAreasToImprove(res.areas_to_improve);
       }
     } catch (err) {
-      const detail = (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail;
-      setError(detail ?? 'Unable to load assignments and quizzes.');
+      setError(extractApiErrorMessage(err, 'Unable to load assignments and quizzes.'));
     } finally {
       setLoading(false);
     }
@@ -89,8 +89,7 @@ export function AssessmentsPage({ defaultTab = 'assignments' }: AssessmentsPageP
       });
       await loadData();
     } catch (err) {
-      const detail = (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail;
-      setError(detail ?? 'Failed to submit assignment.');
+      setError(extractApiErrorMessage(err, 'Failed to submit assignment.'));
     } finally {
       setSubmittingAssignId(null);
     }
@@ -105,8 +104,7 @@ export function AssessmentsPage({ defaultTab = 'assignments' }: AssessmentsPageP
       setActiveQuiz(quiz);
       setAttemptId(started.attempt_id);
     } catch (err) {
-      const detail = (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail;
-      setError(detail ?? 'Could not start quiz.');
+      setError(extractApiErrorMessage(err, 'Could not start quiz.'));
     }
   };
 
@@ -135,8 +133,7 @@ export function AssessmentsPage({ defaultTab = 'assignments' }: AssessmentsPageP
       setQuizResult(res);
       await loadData();
     } catch (err) {
-      const detail = (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail;
-      setError(detail ?? 'Failed to submit quiz.');
+      setError(extractApiErrorMessage(err, 'Failed to submit quiz.'));
     } finally {
       setSubmittingQuiz(false);
     }

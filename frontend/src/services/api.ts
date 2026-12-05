@@ -1,40 +1,83 @@
-import axios from 'axios';
+import axios, { type InternalAxiosRequestConfig } from 'axios';
 import { supabase } from '@/services/supabase';
 import type { ProfileUpdatePayload, StudentProfile, UserRole } from '@/types/auth';
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '';
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
 
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
   headers: {
     'Content-Type': 'application/json',
   },
-  timeout: 25000,
+  timeout: 45000,
 });
 
+let inFlightRefresh: Promise<string | null> | null = null;
+
+async function getValidAccessToken(): Promise<string | null> {
+  if (!supabase) return null;
+
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+
+  if (!session?.access_token) {
+    return null;
+  }
+
+  const nowEpoch = Math.floor(Date.now() / 1000);
+  if (session.expires_at && session.expires_at <= nowEpoch + 30) {
+    if (!inFlightRefresh) {
+      inFlightRefresh = supabase.auth
+        .refreshSession()
+        .then(({ data }) => data.session?.access_token ?? session.access_token)
+        .catch(() => session.access_token)
+        .finally(() => {
+          inFlightRefresh = null;
+        });
+    }
+    return inFlightRefresh;
+  }
+
+  return session.access_token;
+}
+
 apiClient.interceptors.request.use(async (config) => {
-  if (supabase) {
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
-
-    let accessToken = session?.access_token;
-    const nowEpoch = Math.floor(Date.now() / 1000);
-    if (session?.expires_at && session.expires_at <= nowEpoch + 30) {
-      const { data: refreshed } = await supabase.auth.refreshSession();
-      accessToken = refreshed.session?.access_token ?? accessToken;
-    }
-
-    if (accessToken) {
-      config.headers.Authorization = `Bearer ${accessToken}`;
-    }
+  const accessToken = await getValidAccessToken();
+  if (accessToken) {
+    config.headers.Authorization = `Bearer ${accessToken}`;
   }
   return config;
 });
 
+interface RetryableRequestConfig extends InternalAxiosRequestConfig {
+  _retried?: boolean;
+}
+
+apiClient.interceptors.response.use(
+  (response) => response,
+  async (error) => {
+    if (!axios.isAxiosError(error) || axios.isCancel(error)) {
+      return Promise.reject(error);
+    }
+
+    const config = error.config as RetryableRequestConfig | undefined;
+    const method = (config?.method ?? 'get').toLowerCase();
+    // Retry once on transient network / Render cold-start failures for idempotent GETs
+    if (config && method === 'get' && !config._retried && !error.response) {
+      config._retried = true;
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      return apiClient.request(config);
+    }
+
+    return Promise.reject(error);
+  }
+);
+
 export function extractApiErrorMessage(err: unknown, fallback: string): string {
   if (axios.isAxiosError(err)) {
     const status = err.response?.status;
+    const endpoint = err.config?.url ? ` (${err.config.url})` : '';
     const data = err.response?.data as { detail?: unknown; message?: unknown } | undefined;
     const detail =
       typeof data?.detail === 'string' && data.detail.trim()
@@ -44,17 +87,17 @@ export function extractApiErrorMessage(err: unknown, fallback: string): string {
           : null;
 
     if (status && detail) {
-      return `Backend API error (HTTP ${status}): ${detail}`;
+      return `Backend API error (HTTP ${status}): ${detail}${endpoint}`;
     }
     if (status) {
-      return `Backend API returned HTTP ${status}. ${fallback}`;
+      return `Backend API returned HTTP ${status}${endpoint}. ${fallback}`;
     }
     if (err.code === 'ECONNABORTED') {
-      return 'Backend API request timed out. Confirm FastAPI is running and PostgreSQL is reachable.';
+      return `Backend API request timed out${endpoint}. Confirm FastAPI is running and PostgreSQL is reachable.`;
     }
     if (err.request) {
       const target = API_BASE_URL || 'the configured API proxy';
-      return `Cannot reach the backend API at ${target}. Confirm FastAPI is running and CORS is configured.`;
+      return `Cannot reach the backend API at ${target}${endpoint}. Confirm FastAPI is running and CORS is configured.`;
     }
   }
   if (err instanceof Error && err.message.trim()) {

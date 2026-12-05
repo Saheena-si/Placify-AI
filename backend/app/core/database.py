@@ -20,12 +20,16 @@ def _create_session_factory() -> sessionmaker[Session] | None:
     if not settings.database_url:
         return None
     connect_args: dict[str, object] = {}
+    engine_kwargs: dict[str, object] = {"pool_pre_ping": True}
     if settings.database_url.startswith("postgresql"):
         connect_args["connect_timeout"] = 5
+        engine_kwargs["pool_recycle"] = 300
+        engine_kwargs["pool_size"] = 5
+        engine_kwargs["max_overflow"] = 5
     engine = create_engine(
         settings.database_url,
-        pool_pre_ping=True,
         connect_args=connect_args,
+        **engine_kwargs,
     )
     return sessionmaker(autocommit=False, autoflush=False, bind=engine)
 

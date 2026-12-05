@@ -18,6 +18,7 @@ import {
   generateInteractiveLesson,
   updateRoadmapState,
 } from '@/services/aiApi';
+import { extractApiErrorMessage } from '@/services/api';
 import type { AIStatus, LearningRoadmap, StructuredLesson } from '@/types/ai';
 
 const GOAL_PRESETS = [
@@ -32,11 +33,7 @@ const GOAL_PRESETS = [
 ];
 
 function getErrMsg(err: unknown, fallback: string): string {
-  if (typeof err === 'object' && err !== null && 'response' in err) {
-    const resp = (err as { response?: { data?: { detail?: string } } }).response;
-    if (resp?.data?.detail) return resp.data.detail;
-  }
-  return fallback;
+  return extractApiErrorMessage(err, fallback);
 }
 
 export function RoadmapsPage() {

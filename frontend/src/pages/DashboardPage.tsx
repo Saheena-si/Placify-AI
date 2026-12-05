@@ -28,7 +28,7 @@ import type {
 } from '@/types/dashboard';
 
 export function DashboardPage() {
-  const { profile, user } = useAuth();
+  const { profile, user, loading: authLoading, isAuthenticated } = useAuth();
 
   const [overview, setOverview] = useState<DashboardOverview | null>(null);
   const [activity, setActivity] = useState<DashboardActivity | null>(null);
@@ -67,8 +67,9 @@ export function DashboardPage() {
   }, []);
 
   useEffect(() => {
+    if (authLoading || !isAuthenticated) return;
     void loadDashboard();
-  }, [loadDashboard]);
+  }, [authLoading, isAuthenticated, loadDashboard]);
 
   const fallbackName =
     profile?.full_name ||

@@ -93,8 +93,22 @@ class Settings(BaseSettings):
             if stripped.startswith("["):
                 parsed = json.loads(stripped)
                 if isinstance(parsed, list):
-                    return [str(origin).strip() for origin in parsed if str(origin).strip()]
-            return [origin.strip() for origin in stripped.split(",") if origin.strip()]
+                    return [
+                        str(origin).strip().rstrip("/")
+                        for origin in parsed
+                        if str(origin).strip()
+                    ]
+            return [
+                origin.strip().rstrip("/")
+                for origin in stripped.split(",")
+                if origin.strip()
+            ]
+        if isinstance(value, list):
+            return [
+                str(origin).strip().rstrip("/")
+                for origin in value
+                if str(origin).strip()
+            ]
         return value
 
 

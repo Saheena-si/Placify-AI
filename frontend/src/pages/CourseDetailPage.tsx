@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Award, BookOpen, CheckCircle2, Clock, Loader2 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
+import { extractApiErrorMessage } from '@/services/api';
 import { enrollInCourse, fetchCourseDetail } from '@/services/courseApi';
 import type { CourseDetail } from '@/types/course';
 
@@ -22,8 +23,8 @@ export function CourseDetailPage() {
     try {
       const data = await fetchCourseDetail(courseId);
       setCourse(data);
-    } catch {
-      setError('Course not found or unavailable.');
+    } catch (err) {
+      setError(extractApiErrorMessage(err, 'Course not found or unavailable.'));
     } finally {
       setLoading(false);
     }
@@ -46,8 +47,7 @@ export function CourseDetailPage() {
       await enrollInCourse(course.id);
       await loadCourse();
     } catch (err) {
-      const detail = (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail;
-      setError(detail ?? 'Failed to enroll in course.');
+      setError(extractApiErrorMessage(err, 'Failed to enroll in course.'));
     } finally {
       setEnrolling(false);
     }

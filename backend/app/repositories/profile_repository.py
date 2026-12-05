@@ -2,6 +2,7 @@ from typing import Any
 from uuid import UUID
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models.user import Profile, UserRole
@@ -42,7 +43,14 @@ def create_default_profile_and_role(
     if existing_role is None:
         db.add(UserRole(user_id=user_id, role="student"))
 
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        existing = get_profile_by_user_id(db, user_id)
+        if existing is not None:
+            return existing
+        raise
     db.refresh(profile)
     return profile
 

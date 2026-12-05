@@ -234,6 +234,32 @@ describe('Placify AI Phase 2 & 3 Frontend', () => {
     ).toBeInTheDocument();
   });
 
+  it('does not fire dashboard API requests while auth session is still loading', () => {
+    const ovSpy = vi.spyOn(dashboardApi, 'fetchDashboardOverview');
+    mockUseAuth.mockReturnValue({
+      session: null,
+      user: null,
+      profile: null,
+      role: 'student',
+      loading: true,
+      isConfigured: true,
+      isAuthenticated: false,
+      signUpWithEmail: vi.fn(),
+      signInWithEmail: vi.fn(),
+      sendPhoneOtp: vi.fn(),
+      verifyPhoneOtp: vi.fn(),
+      requestPasswordReset: vi.fn(),
+      updatePassword: vi.fn(),
+      signOut: vi.fn(),
+      refreshProfile: vi.fn(),
+      updateProfile: vi.fn(),
+    });
+
+    renderRoute('/dashboard');
+    expect(screen.getByText(/Verifying session.../i)).toBeInTheDocument();
+    expect(ovSpy).not.toHaveBeenCalled();
+  });
+
   it('renders student profile details and saves permitted updates', async () => {
     const user = userEvent.setup();
     const updateProfile = vi.fn().mockResolvedValue({

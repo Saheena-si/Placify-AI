@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Activity, ArrowLeft, CheckCircle2, Cpu } from 'lucide-react';
 import { BrandLogo } from '@/components/BrandLogo';
 import { ThemeToggle } from '@/components/ThemeToggle';
-import { fetchHealth, type HealthResponse } from '@/services/api';
+import { extractApiErrorMessage, fetchHealth, type HealthResponse } from '@/services/api';
 
 export function StatusPage() {
   const [health, setHealth] = useState<HealthResponse | null>(null);
@@ -19,9 +19,9 @@ export function StatusPage() {
           setError(null);
         }
       })
-      .catch(() => {
+      .catch((err) => {
         if (active) {
-          setError('Backend API is currently unreachable.');
+          setError(extractApiErrorMessage(err, 'Backend API is currently unreachable.'));
         }
       })
       .finally(() => {

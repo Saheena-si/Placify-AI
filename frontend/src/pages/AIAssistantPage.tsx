@@ -19,6 +19,7 @@ import {
   generateInteractiveLesson,
   sendAIChatMessage,
 } from '@/services/aiApi';
+import { extractApiErrorMessage } from '@/services/api';
 import type {
   AIConversationSummary,
   AIMessage,
@@ -39,11 +40,7 @@ const SUGGESTED_PROMPTS = [
 ];
 
 function extractErrorMessage(err: unknown, fallback: string): string {
-  if (typeof err === 'object' && err !== null && 'response' in err) {
-    const resp = (err as { response?: { data?: { detail?: string } } }).response;
-    if (resp?.data?.detail) return resp.data.detail;
-  }
-  return fallback;
+  return extractApiErrorMessage(err, fallback);
 }
 
 export function AIAssistantPage() {

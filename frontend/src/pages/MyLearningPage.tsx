@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BookOpen, CheckCircle2, Clock } from 'lucide-react';
+import { extractApiErrorMessage } from '@/services/api';
 import { fetchMyEnrollments } from '@/services/courseApi';
 import type { CourseEnrollmentItem } from '@/types/course';
 
@@ -15,8 +16,8 @@ export function MyLearningPage() {
     try {
       const data = await fetchMyEnrollments();
       setEnrollments(data);
-    } catch {
-      setError('Unable to load your enrolled courses.');
+    } catch (err) {
+      setError(extractApiErrorMessage(err, 'Unable to load your enrolled courses.'));
     } finally {
       setLoading(false);
     }

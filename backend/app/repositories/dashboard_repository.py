@@ -8,8 +8,12 @@ from app.models.dashboard import StudentActivity, StudySession
 
 
 def table_exists(db: Session, table_name: str) -> bool:
-    """Check whether a table exists in the connected database using the session connection."""
-    return inspect(db.connection()).has_table(table_name)
+    """Check whether a table exists in the connected database, cached per Session."""
+    cached = db.info.get("_table_names")
+    if cached is None:
+        cached = set(inspect(db.connection()).get_table_names())
+        db.info["_table_names"] = cached
+    return table_name in cached
 
 
 def list_study_sessions(db: Session, student_id: UUID) -> list[StudySession]:

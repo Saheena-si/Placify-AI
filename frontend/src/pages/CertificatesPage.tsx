@@ -11,6 +11,7 @@ import {
   Loader2,
   ShieldCheck,
 } from 'lucide-react';
+import { extractApiErrorMessage } from '@/services/api';
 import {
   downloadCertificatePdfBlob,
   fetchCertificateEligibility,
@@ -39,8 +40,8 @@ export function CertificatesPage() {
       ]);
       setCertificates(certs);
       setEligibility(elig);
-    } catch {
-      setError('Unable to load certificates and eligibility records.');
+    } catch (err) {
+      setError(extractApiErrorMessage(err, 'Unable to load certificates and eligibility records.'));
     } finally {
       setLoading(false);
     }
@@ -57,8 +58,7 @@ export function CertificatesPage() {
       await generateCertificate(courseId);
       await loadData();
     } catch (err) {
-      const detail = (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail;
-      setError(detail ?? 'Could not generate certificate.');
+      setError(extractApiErrorMessage(err, 'Could not generate certificate.'));
     } finally {
       setGeneratingCourseId(null);
     }
@@ -77,8 +77,8 @@ export function CertificatesPage() {
       link.click();
       link.remove();
       window.URL.revokeObjectURL(url);
-    } catch {
-      setError('Failed to download PDF certificate.');
+    } catch (err) {
+      setError(extractApiErrorMessage(err, 'Failed to download PDF certificate.'));
     } finally {
       setDownloadingId(null);
     }

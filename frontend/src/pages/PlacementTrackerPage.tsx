@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Briefcase, CheckSquare, Plus, Square, Target, Trash2 } from 'lucide-react';
+import { extractApiErrorMessage } from '@/services/api';
 import {
   addChecklistItem,
   createJobApplication,
@@ -37,6 +38,7 @@ const CHECKLIST_CATEGORIES = [
 export function PlacementTrackerPage() {
   const [data, setData] = useState<PlacementOverview | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   // Goal form
   const [targetRole, setTargetRole] = useState('Software Engineer');
@@ -63,6 +65,7 @@ export function PlacementTrackerPage() {
 
   const loadData = useCallback(async () => {
     setLoading(true);
+    setError(null);
     try {
       const ov = await fetchPlacementOverview();
       setData(ov);
@@ -70,6 +73,8 @@ export function PlacementTrackerPage() {
       setCompaniesText(ov.goal.target_companies.join(', '));
       setDailyGoal(ov.goal.daily_dsa_goal);
       setResumeStatus(ov.goal.resume_status);
+    } catch (err) {
+      setError(extractApiErrorMessage(err, 'Unable to load placement tracker data.'));
     } finally {
       setLoading(false);
     }
@@ -141,6 +146,12 @@ export function PlacementTrackerPage() {
           Manage your target career goal, private job applications, core CS checklist, and skill readiness.
         </p>
       </div>
+
+      {error && (
+        <div role="alert" className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-xs text-rose-700 dark:border-rose-800 dark:bg-rose-950/50 dark:text-rose-300">
+          {error}
+        </div>
+      )}
 
       {loading || !data ? (
         <div className="h-64 animate-pulse rounded-2xl border border-slate-200 bg-white dark:border-navy-800 dark:bg-navy-900" />

@@ -32,6 +32,7 @@ def get_dashboard_overview(
     streak = dashboard_repository.compute_learning_streak([s.session_date for s in sessions])
 
     active_roadmap: ActiveRoadmapSummary | None = None
+    enrolled_items = []
     courses_enrolled = 0
     courses_completed = 0
     certificates_earned: int | None = None
@@ -82,12 +83,7 @@ def get_dashboard_overview(
     progress_signals: list[float] = []
     if active_roadmap is not None:
         progress_signals.append(active_roadmap.progress_percentage)
-    if courses_enrolled > 0 and dashboard_repository.table_exists(db, "course_enrollments"):
-        from app.repositories import course_repository
-
-        enrolled_items = course_repository.get_student_enrollment_summaries(
-            db, current_user.user_id
-        )
+    if enrolled_items:
         avg_course = sum(i.progress_percentage for i in enrolled_items) / len(enrolled_items)
         progress_signals.append(avg_course)
 

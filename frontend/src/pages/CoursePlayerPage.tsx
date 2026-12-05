@@ -13,6 +13,7 @@ import {
   Loader2,
   PlayCircle,
 } from 'lucide-react';
+import { extractApiErrorMessage } from '@/services/api';
 import {
   completeCourseLesson,
   fetchCourseDetail,
@@ -39,8 +40,8 @@ export function CoursePlayerPage() {
       setCourse(data);
       const firstLesson = data.modules[0]?.lessons[0]?.id ?? null;
       setActiveLessonId((prev) => prev ?? firstLesson);
-    } catch {
-      setError('Unable to load course content.');
+    } catch (err) {
+      setError(extractApiErrorMessage(err, 'Unable to load course content.'));
     } finally {
       setLoading(false);
     }
@@ -72,8 +73,7 @@ export function CoursePlayerPage() {
       await completeCourseLesson(activeLesson.id);
       await loadCourse();
     } catch (err) {
-      const detail = (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail;
-      setError(detail ?? 'Could not mark lesson completed.');
+      setError(extractApiErrorMessage(err, 'Could not mark lesson completed.'));
     } finally {
       setCompleting(false);
     }

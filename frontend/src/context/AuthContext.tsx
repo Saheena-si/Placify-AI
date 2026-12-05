@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -73,50 +74,68 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<StudentProfile | null>(null);
   const [loading, setLoading] = useState<boolean>(isSupabaseConfigured);
+  const inFlightProfileRef = useRef<{ userId: string; promise: Promise<void> } | null>(null);
 
-  const loadProfileForUser = useCallback(async (authUser: User | null) => {
+  const loadProfileForUser = useCallback(async (authUser: User | null, force = false) => {
     if (!authUser) {
+      inFlightProfileRef.current = null;
       setProfile(null);
       return;
     }
 
-    try {
-      const apiProfile = await fetchMyProfile();
-      setProfile(apiProfile);
+    if (!force && inFlightProfileRef.current?.userId === authUser.id) {
+      await inFlightProfileRef.current.promise;
       return;
-    } catch (err) {
-      // Fallback to Supabase RLS-protected PostgREST query if backend DATABASE_URL is not yet active
-      if (import.meta.env.DEV) {
-        console.warn(
-          'Backend /api/v1/profiles/me unavailable; falling back to Supabase PostgREST:',
-          extractApiErrorMessage(err, 'Profile API unavailable')
-        );
-      }
     }
 
-    if (supabase) {
-      const { data: profileRow, error: profileErr } = await supabase
-        .from('profiles')
-        .select('*')
-        .eq('id', authUser.id)
-        .maybeSingle();
-
-      const { data: roleRow } = await supabase
-        .from('user_roles')
-        .select('role')
-        .eq('user_id', authUser.id)
-        .maybeSingle();
-
-      if (!profileErr && profileRow) {
-        setProfile({
-          ...(profileRow as Omit<StudentProfile, 'role'>),
-          role: roleRow?.role === 'admin' ? 'admin' : 'student',
-        });
+    const run = (async () => {
+      try {
+        const apiProfile = await fetchMyProfile();
+        setProfile(apiProfile);
         return;
+      } catch (err) {
+        // Fallback to Supabase RLS-protected PostgREST query if backend DB is unavailable
+        if (import.meta.env.DEV) {
+          console.warn(
+            'Backend /api/v1/profiles/me unavailable; falling back to Supabase PostgREST:',
+            extractApiErrorMessage(err, 'Profile API unavailable')
+          );
+        }
+      }
+
+      if (supabase) {
+        const { data: profileRow, error: profileErr } = await supabase
+          .from('profiles')
+          .select('*')
+          .eq('id', authUser.id)
+          .maybeSingle();
+
+        const { data: roleRow } = await supabase
+          .from('user_roles')
+          .select('role')
+          .eq('user_id', authUser.id)
+          .maybeSingle();
+
+        if (!profileErr && profileRow) {
+          setProfile({
+            ...(profileRow as Omit<StudentProfile, 'role'>),
+            role: roleRow?.role === 'admin' ? 'admin' : 'student',
+          });
+          return;
+        }
+      }
+
+      setProfile(buildMetadataProfileFallback(authUser));
+    })();
+
+    inFlightProfileRef.current = { userId: authUser.id, promise: run };
+    try {
+      await run;
+    } finally {
+      if (inFlightProfileRef.current?.promise === run) {
+        inFlightProfileRef.current = null;
       }
     }
-
-    setProfile(buildMetadataProfileFallback(authUser));
   }, []);
 
   useEffect(() => {
@@ -126,6 +145,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     let mounted = true;
+    let initialResolved = false;
 
     supabase.auth
       .getSession()
@@ -136,6 +156,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await loadProfileForUser(data.session?.user ?? null);
       })
       .finally(() => {
+        initialResolved = true;
         if (mounted) {
           setLoading(false);
         }
@@ -143,10 +164,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    } = supabase.auth.onAuthStateChange((event, nextSession) => {
       if (!mounted) return;
       setSession(nextSession);
       setUser(nextSession?.user ?? null);
+      if (event === 'INITIAL_SESSION' && !initialResolved) {
+        return;
+      }
+      if (event === 'TOKEN_REFRESHED') {
+        return;
+      }
       void loadProfileForUser(nextSession?.user ?? null);
     });
 
@@ -294,7 +321,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const refreshProfile = useCallback(async () => {
-    await loadProfileForUser(user);
+    await loadProfileForUser(user, true);
   }, [loadProfileForUser, user]);
 
   const updateProfile = useCallback(

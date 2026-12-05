@@ -8,6 +8,7 @@ import {
   RotateCcw,
   Save,
 } from 'lucide-react';
+import { extractApiErrorMessage } from '@/services/api';
 import {
   fetchDSAProblems,
   fetchDSAStats,
@@ -50,9 +51,11 @@ export function DSAPracticePage() {
   const [showEditorial, setShowEditorial] = useState(false);
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
     setLoading(true);
+    setError(null);
     try {
       const [list, st] = await Promise.all([
         fetchDSAProblems({
@@ -66,6 +69,8 @@ export function DSAPracticePage() {
       setProblems(list);
       setStats(st);
       setSelectedId((prev) => (prev && list.some((p) => p.id === prev) ? prev : list[0]?.id ?? null));
+    } catch (err) {
+      setError(extractApiErrorMessage(err, 'Unable to load DSA practice problems.'));
     } finally {
       setLoading(false);
     }
@@ -96,6 +101,7 @@ export function DSAPracticePage() {
   ) => {
     if (!selected) return;
     setSaving(true);
+    setError(null);
     try {
       const updated = await updateDSAProgress(selected.id, {
         ...updates,
@@ -106,6 +112,8 @@ export function DSAPracticePage() {
       setProblems((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
       const st = await fetchDSAStats();
       setStats(st);
+    } catch (err) {
+      setError(extractApiErrorMessage(err, 'Unable to save DSA progress.'));
     } finally {
       setSaving(false);
     }
@@ -136,6 +144,11 @@ export function DSAPracticePage() {
       </div>
 
       {/* Filters */}
+      {error && (
+        <div role="alert" className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-xs text-rose-700 dark:border-rose-800 dark:bg-rose-950/50 dark:text-rose-300">
+          {error}
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-navy-800 dark:bg-navy-900">
         <select
           value={topic}

@@ -67,7 +67,23 @@ def create_app() -> FastAPI:
     @application.middleware("http")
     async def log_requests(request: Request, call_next):
         started = time.perf_counter()
-        response = await call_next(request)
+        try:
+            response = await call_next(request)
+        except Exception as exc:
+            elapsed_ms = round((time.perf_counter() - started) * 1000.0, 1)
+            logger.error(
+                "unhandled_error: method=%s path=%s category=%s duration_ms=%s",
+                request.method,
+                request.url.path,
+                type(exc).__name__,
+                elapsed_ms,
+                exc_info=settings.environment == "development" or settings.debug,
+            )
+            # Return inside CORSMiddleware so browsers still receive CORS headers on 500s
+            return JSONResponse(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                content={"detail": "Internal server error. Please try again shortly."},
+            )
         elapsed_ms = round((time.perf_counter() - started) * 1000.0, 1)
         logger.info(
             "http_request: method=%s path=%s status=%s duration_ms=%s",
